@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>穎順 AI 智慧互助會財務分析工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #f3f4f6; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; }
+        .data-card { background: white; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border: 1px solid #e5e7eb; }
+        .stat-label { font-size: 0.75rem; color: #6b7280; margin-bottom: 0.25rem; font-weight: 600; text-transform: uppercase; }
+        .stat-value { font-size: 1.5rem; font-weight: 800; }
+        select { 
+            appearance: none; 
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236b7280'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 1rem;
+        }
+        .checkbox-disabled { opacity: 0.4; cursor: not-allowed; }
+    </style>
+</head>
+<body class="p-4 md:p-8 text-slate-800">
+    <div class="max-w-4xl mx-auto">
+        <!-- 標題 -->
+        <header class="mb-8 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="text-center md:text-left">
+                <h1 class="text-3xl font-black text-slate-900">穎順 AI 智慧互助會分析</h1>
+                <p class="text-slate-500 font-medium">雙組併行與淨利精算系統</p>
+            </div>
+            <button onclick="window.print()" class="bg-slate-800 text-white px-6 py-2 rounded-full font-bold text-sm shadow-lg hover:bg-slate-700 transition-all">
+                🖨️ 列印分析報告
+            </button>
+        </header>
+
+        <!-- 設定欄位 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div class="data-card p-6 border-l-8 border-indigo-500">
+                <label class="block text-sm font-bold text-slate-700 mb-3">A 組得標期別 (26日)</label>
+                <select id="a_period" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all">
+                    <option value="0">尚未得標 (全活會)</option>
+                </select>
+            </div>
+            <div class="data-card p-6 border-l-8 border-indigo-500">
+                <label class="block text-sm font-bold text-slate-700 mb-3">B 組得標期別 (12日)</label>
+                <select id="b_period" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all">
+                    <option value="0">尚未得標 (全活會)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 核心指標 -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="data-card p-5 text-center">
+                <p class="stat-label">總領回金額</p>
+                <p id="stat_received" class="stat-value text-emerald-600">$0</p>
+            </div>
+            <div class="data-card p-5 text-center">
+                <p class="stat-label">已繳總支出</p>
+                <p id="stat_paid" class="stat-value text-slate-700">$0</p>
+            </div>
+            <div class="data-card p-5 text-center">
+                <p class="stat-label">預估總利息</p>
+                <p id="stat_interest" class="stat-value text-amber-600">$0</p>
+            </div>
+            <div class="data-card p-5 text-center">
+                <p class="stat-label">總投報率</p>
+                <p id="stat_roi" class="stat-value text-indigo-600">0%</p>
+            </div>
+        </div>
+
+        <!-- 淨額分析 (服務費聯動區) -->
+        <div class="data-card p-6 border-t-8 border-orange-400 bg-orange-50/30 mb-8">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                <h2 class="text-xl font-bold text-slate-800">⚖️ 服務費與淨利分析</h2>
+                <div class="flex gap-6">
+                    <label id="label_fee_a" class="flex items-center gap-2 font-bold text-sm cursor-pointer">
+                        <input type="checkbox" id="fee_a" checked class="w-5 h-5 rounded border-slate-300 text-indigo-600"> A組服務費($5k)
+                    </label>
+                    <label id="label_fee_b" class="flex items-center gap-2 font-bold text-sm cursor-pointer">
+                        <input type="checkbox" id="fee_b" checked class="w-5 h-5 rounded border-slate-300 text-indigo-600"> B組服務費($5k)
+                    </label>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-orange-100">
+                    <p class="stat-label">扣費後淨領回</p>
+                    <p id="net_received" class="text-xl font-black text-emerald-700">$0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-orange-100">
+                    <p class="stat-label">扣費後淨利息</p>
+                    <p id="net_interest" class="text-xl font-black text-orange-600">$0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-orange-100">
+                    <p class="stat-label">含費總成本</p>
+                    <p id="net_cost" class="text-xl font-black text-slate-800">$0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-orange-100">
+                    <p class="stat-label">平均月利息</p>
+                    <p id="avg_monthly" class="text-xl font-black text-indigo-700">$0</p>
+                </div>
+            </div>
+            <p class="mt-4 text-xs text-slate-500 italic text-right">※ 註：若選擇「尚未得標」，服務費會自動排除計算。</p>
+        </div>
+
+        <!-- 提示說明 -->
+        <footer class="text-slate-400 text-xs flex flex-col md:flex-row justify-between gap-4 px-2">
+            <div>
+                <p>● 內標計算規則：活會繳 $4,000 / 死會繳 $5,000</p>
+                <p>● 第一期會首款固定為 $5,000</p>
+            </div>
+            <div class="text-right">
+                <p>本工具僅供財務規劃參考</p>
+                <p>© 穎順 AI 財務管家</p>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const aSelect = document.getElementById('a_period');
+        const bSelect = document.getElementById('b_period');
+        const feeA = document.getElementById('fee_a');
+        const feeB = document.getElementById('fee_b');
+        const labelA = document.getElementById('label_fee_a');
+        const labelB = document.getElementById('label_fee_b');
+
+        // 初始化下拉選單
+        function init() {
+            for (let i = 1; i <= 24; i++) {
+                const tag = i.toString().padStart(2, '0');
+                aSelect.add(new Option(`第 ${i} 期 (A${tag})`, i));
+                bSelect.add(new Option(`第 ${i} 期 (B${tag})`, i));
+            }
+            // 預設值
+            aSelect.value = 8;
+            bSelect.value = 24;
+            calculate();
+        }
+
+        function calculate() {
+            const aVal = parseInt(aSelect.value);
+            const bVal = parseInt(bSelect.value);
+
+            // 1. 同步服務費勾選框狀態
+            // A 組同步
+            if (aVal === 0) {
+                feeA.checked = false;
+                feeA.disabled = true;
+                labelA.classList.add('checkbox-disabled');
+            } else {
+                feeA.disabled = false;
+                labelA.classList.remove('checkbox-disabled');
+            }
+            // B 組同步
+            if (bVal === 0) {
+                feeB.checked = false;
+                feeB.disabled = true;
+                labelB.classList.add('checkbox-disabled');
+            } else {
+                feeB.disabled = false;
+                labelB.classList.remove('checkbox-disabled');
+            }
+
+            // 2. 計算基礎邏輯
+            const getGroupData = (period) => {
+                if (period === 0) {
+                    return {
+                        winAmount: 0,
+                        headPaid: 5000,
+                        livePaid: 23 * 4000,
+                        deadPaid: 0
+                    };
+                }
+                return {
+                    winAmount: 97000 + (period - 1) * 1000,
+                    headPaid: 5000,
+                    livePaid: (period - 1) * 4000,
+                    deadPaid: (24 - period) * 5000
+                };
+            };
+
+            const a = getGroupData(aVal);
+            const b = getGroupData(bVal);
+
+            const totalWin = a.winAmount + b.winAmount;
+            const totalBaseCost = a.headPaid + a.livePaid + a.deadPaid + b.headPaid + b.livePaid + b.deadPaid;
+            const totalInterest = totalWin - totalBaseCost;
+            const baseRoi = totalBaseCost > 0 ? (totalInterest / totalBaseCost) * 100 : 0;
+
+            // 3. 服務費與淨額
+            const serviceFee = (feeA.checked ? 5000 : 0) + (feeB.checked ? 5000 : 0);
+            const netWin = totalWin - serviceFee;
+            const netCost = totalBaseCost + serviceFee;
+            const netInterest = totalWin - netCost;
+            const avgMonthlyInterest = netInterest / 24;
+
+            // 4. 更新畫面
+            const fmt = (v) => '$' + Math.round(v).toLocaleString();
+
+            document.getElementById('stat_received').innerText = fmt(totalWin);
+            document.getElementById('stat_paid').innerText = fmt(totalBaseCost);
+            document.getElementById('stat_interest').innerText = fmt(totalInterest);
+            document.getElementById('stat_roi').innerText = baseRoi.toFixed(2) + '%';
+
+            document.getElementById('net_received').innerText = fmt(netWin);
+            document.getElementById('net_interest').innerText = fmt(netInterest);
+            document.getElementById('net_cost').innerText = fmt(netCost);
+            document.getElementById('avg_monthly').innerText = fmt(avgMonthlyInterest);
+        }
+
+        // 事件綁定
+        aSelect.onchange = calculate;
+        bSelect.onchange = calculate;
+        feeA.onchange = calculate;
+        feeB.onchange = calculate;
+
+        // 啟動
+        init();
+    </script>
+</body>
+</html>
